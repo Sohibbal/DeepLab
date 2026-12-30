@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #F7F8FA;
+  --surface: #FFFFFF;
+  --surface-muted: #EEF1F5;
+  --border: #D5DCE6;
+  --text: #111827;
+  --text-muted: #4B5563;
+  --accent: #1D4ED8;
+  --accent-hover: #1E40AF;
+  --accent-soft: #E8F0FE;
+  --accent-text: #1E3A8A;
+  --on-accent: #FFFFFF;
+
+  --viz-forward: #0F766E;
+  --viz-forward-soft: #CCFBF1;
+  --viz-backward: #BE123C;
+  --viz-backward-soft: #FFE4E6;
+  --viz-warn: #B45309;
+  --viz-warn-soft: #FEF3C7;
+  --viz-extra: #5B21B6;
+  --viz-extra-soft: #EDE9FE;
+
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0F141C;
+  --surface: #171E29;
+  --surface-muted: #1F2937;
+  --border: #2E3A4B;
+  --text: #F1F5F9;
+  --text-muted: #CBD5E1;
+  --accent: #60A5FA;
+  --accent-hover: #93C5FD;
+  --accent-soft: #1E2F4A;
+  --accent-text: #DBEAFE;
+  --on-accent: #0F141C;
+
+  --viz-forward: #2DD4BF;
+  --viz-forward-soft: #134E4A;
+  --viz-backward: #FB7185;
+  --viz-backward-soft: #4C0519;
+  --viz-warn: #FBBF24;
+  --viz-warn-soft: #451A03;
+  --viz-extra: #A78BFA;
+  --viz-extra-soft: #2E1065;
+
+  color-scheme: dark;
+}
+
+html {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  background-color: var(--bg);
+  color: var(--text);
+  overflow-x: clip;
+}
+
+html.projector-mode {
+  font-size: 18.5px;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono,
+code,
+pre,
+.tabular-nums {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tap-target {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.35rem 0;
+  margin: 0.35rem 0 !important;
+}
+
+.card-surface {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.panel-muted {
+  background-color: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}

@@ -1,0 +1,86 @@
+import type { Dataset } from './types';
+
+export const PRESET_DATASETS: Dataset[] = [
+  {
+    id: 'preset_study_score',
+    name: 'Contoh Lab: Jam Belajar vs Nilai Ujian',
+    source: 'preset',
+    description: 'Dataset sintetis 10 baris untuk simulasi Linear Regression & Gradient Descent.',
+    compatibleSimulators: ['linear-reg', 'backprop'],
+    createdAt: '2026-12-30T00:00:00.000Z',
+    columns: [
+      { key: 'jam_belajar', label: 'Jam Belajar', type: 'number' },
+      { key: 'nilai_ujian', label: 'Nilai Ujian', type: 'number' },
+    ],
+    rows: [
+      { jam_belajar: 1, nilai_ujian: 42 },
+      { jam_belajar: 2, nilai_ujian: 48 },
+      { jam_belajar: 2.5, nilai_ujian: 53 },
+      { jam_belajar: 3, nilai_ujian: 58 },
+      { jam_belajar: 4, nilai_ujian: 66 },
+      { jam_belajar: 5, nilai_ujian: 72 },
+      { jam_belajar: 6, nilai_ujian: 78 },
+      { jam_belajar: 6.5, nilai_ujian: 82 },
+      { jam_belajar: 7.5, nilai_ujian: 89 },
+      { jam_belajar: 8.5, nilai_ujian: 95 },
+    ],
+  },
+  {
+    id: 'preset_house_price',
+    name: 'Contoh Lab: Luas Rumah vs Estimasi Harga (Juta)',
+    source: 'preset',
+    description: 'Data contoh linear sederhana dengan skala fitur lebih besar untuk menguji pengaruh learning rate.',
+    compatibleSimulators: ['linear-reg'],
+    createdAt: '2026-12-30T00:00:00.000Z',
+    columns: [
+      { key: 'luas_m2', label: 'Luas (x10 m2)', type: 'number' },
+      { key: 'harga_juta', label: 'Harga (x100 Juta)', type: 'number' },
+    ],
+    rows: [
+      { luas_m2: 3.6, harga_juta: 4.1 },
+      { luas_m2: 4.5, harga_juta: 5.0 },
+      { luas_m2: 5.4, harga_juta: 6.1 },
+      { luas_m2: 6.0, harga_juta: 6.8 },
+      { luas_m2: 7.2, harga_juta: 7.9 },
+      { luas_m2: 8.0, harga_juta: 8.7 },
+      { luas_m2: 9.0, harga_juta: 9.9 },
+    ],
+  },
+  {
+    id: 'preset_xor_nn',
+    name: 'Contoh Lab: Pola XOR (Non-Linear)',
+    source: 'preset',
+    description: '4 baris kebenaran XOR untuk menguji batas Perceptron vs Neural Network dengan hidden layer.',
+    compatibleSimulators: ['perceptron', 'backprop'],
+    createdAt: '2026-12-30T00:00:00.000Z',
+    columns: [
+      { key: 'x1', label: 'Input x1', type: 'number' },
+      { key: 'x2', label: 'Input x2', type: 'number' },
+      { key: 'target', label: 'Target y', type: 'number' },
+    ],
+    rows: [
+      { x1: 0, x2: 0, target: 0 },
+      { x1: 0, x2: 1, target: 1 },
+      { x1: 1, x2: 0, target: 1 },
+      { x1: 1, x2: 1, target: 0 },
+    ],
+  },
+  {
+    id: 'preset_fuzzy_env',
+    name: 'Contoh Lab: Kondisi Ruang Server (Fuzzy)',
+    source: 'preset',
+    description: 'Sampel suhu (°C) dan kelembaban (%) untuk demo sistem inferensi Mamdani.',
+    compatibleSimulators: ['fuzzy'],
+    createdAt: '2026-12-30T00:00:00.000Z',
+    columns: [
+      { key: 'suhu_c', label: 'Suhu (°C)', type: 'number' },
+      { key: 'kelembaban', label: 'Kelembaban (%)', type: 'number' },
+    ],
+    rows: [
+      { suhu_c: 19, kelembaban: 35 },
+      { suhu_c: 26, kelembaban: 55 },
+      { suhu_c: 31, kelembaban: 72 },
+      { suhu_c: 37, kelembaban: 86 },
+    ],
+  },
+];
