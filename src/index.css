@@ -59,6 +59,7 @@ html {
   background-color: var(--bg);
   color: var(--text);
   overflow-x: clip;
+  scroll-behavior: smooth;
 }
 
 html.projector-mode {
@@ -113,8 +114,230 @@ pre,
 }
 
 .lab-grid-surface {
+  position: relative;
   background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--border) 42%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--border) 42%, transparent) 1px, transparent 1px);
+    linear-gradient(to right, color-mix(in srgb, var(--border) 50%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border) 50%, transparent) 1px, transparent 1px);
   background-size: 36px 36px;
+}
+
+:root {
+  --team-photo-shadow: 0 6px 18px rgba(29, 78, 216, 0.16), 0 0 0 1px rgba(255, 255, 255, 0.9), 0 0 14px rgba(147, 197, 253, 0.45);
+}
+
+.dark {
+  --team-photo-shadow: 0 6px 20px rgba(96, 165, 250, 0.25), 0 0 0 1px rgba(219, 234, 254, 0.55), 0 0 16px rgba(219, 234, 254, 0.28);
+}
+
+.team-photo-elevated {
+  box-shadow: var(--team-photo-shadow);
+}
+
+@keyframes eksplorFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(7px);
+  }
+}
+
+.animate-eksplor-float {
+  animation: eksplorFloat 1.8s ease-in-out infinite;
+}
+
+@keyframes showcaseRingProgress {
+  from {
+    stroke-dashoffset: 44;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.showcase-ring-fill {
+  stroke-dasharray: 44;
+  stroke-dashoffset: 44;
+  animation: showcaseRingProgress 6s linear forwards;
+}
+
+@keyframes showcaseFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.showcase-fade-in {
+  animation: showcaseFadeIn 320ms ease-out both;
+}
+
+@keyframes deepyDotBounce {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.deepy-dot {
+  animation: deepyDotBounce 1.15s ease-in-out infinite;
+}
+
+@keyframes deepyCaretBlink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.deepy-caret {
+  animation: deepyCaretBlink 0.9s steps(1, end) infinite;
+}
+
+.lab-cursor-reticle {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  width: 24px;
+  height: 24px;
+  margin-top: -12px;
+  margin-left: -12px;
+  pointer-events: none;
+  opacity: 0;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  border-radius: 6px;
+  background-color: transparent;
+  transform: translate3d(-100px, -100px, 0) scale(1);
+  transition:
+    width 160ms ease-out,
+    height 160ms ease-out,
+    margin 160ms ease-out,
+    border-color 160ms ease-out,
+    background-color 160ms ease-out,
+    opacity 180ms ease-out,
+    border-radius 160ms ease-out;
+  will-change: transform;
+}
+
+.lab-cursor-reticle[data-visible='true'] {
+  opacity: 1;
+}
+
+.lab-cursor-reticle[data-state='hover'] {
+  width: 34px;
+  height: 34px;
+  margin-top: -17px;
+  margin-left: -17px;
+  border-color: var(--accent);
+  border-radius: 8px;
+  background-color: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.lab-cursor-reticle[data-state='down'] {
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  margin-left: -10px;
+  border-color: var(--accent);
+  background-color: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.lab-cursor-reticle[data-state='text'] {
+  width: 4px;
+  height: 20px;
+  margin-top: -10px;
+  margin-left: -2px;
+  border-width: 0;
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.lab-cursor-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-top: -2px;
+  margin-left: -2px;
+  border-radius: 1px;
+  background-color: var(--accent);
+  opacity: 0.65;
+  transition: opacity 150ms ease-out, transform 150ms ease-out;
+}
+
+.lab-cursor-reticle[data-state='hover'] .lab-cursor-dot {
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+.lab-cursor-reticle[data-state='text'] .lab-cursor-dot {
+  opacity: 0;
+}
+
+@keyframes labCursorRipple {
+  0% {
+    opacity: 0.7;
+    transform: translate(-50%, -50%) scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.15);
+  }
+}
+
+.lab-cursor-ripple {
+  position: fixed;
+  z-index: 99;
+  width: 38px;
+  height: 38px;
+  pointer-events: none;
+  border: 1.5px solid var(--accent);
+  border-radius: 8px;
+  animation: labCursorRipple 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes searchDashFlow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.search-dash-flow {
+  stroke-dasharray: 7 5;
+  animation: searchDashFlow 1.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-eksplor-float,
+  .showcase-ring-fill,
+  .showcase-fade-in,
+  .search-dash-flow,
+  .deepy-dot,
+  .deepy-caret,
+  .lab-cursor-ripple {
+    animation: none;
+  }
+  .lab-cursor-reticle {
+    display: none;
+  }
 }

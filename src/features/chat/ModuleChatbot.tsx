@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   ExternalLink,
   KeyRound,
-  Loader2,
   Lock,
   MessageSquare,
   Send,
@@ -47,6 +46,108 @@ function loadPanelWidth(): number {
   return DEFAULT_PANEL_WIDTH;
 }
 
+const THINKING_PHRASES = [
+  'Deepy sedang menyusun jawaban...',
+  'Lagi meracik penjelasan buat kamu...',
+  'Tunggu sebentar ya, lagi mengecek isi materi...',
+  'Sebentar lagi siap disajikan...',
+];
+
+function renderInlineFormatted(text: string): ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={i} className="font-semibold">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code
+          key={i}
+          className="inline rounded-[4px] bg-[var(--bg)] px-1 py-0.5 font-mono text-[12px] break-all [overflow-wrap:anywhere]"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return <em key={i}>{part.slice(1, -1)}</em>;
+    }
+    // Hapus tanda bintang yatim jika model mengirim markdown tidak lengkap
+    return part.replace(/\*{1,2}/g, '');
+  });
+}
+
+function renderDeepyMessage(content: string): ReactNode {
+  const lines = content.split(/\r?\n/);
+  const blocks: ReactNode[] = [];
+  let bulletItems: string[] = [];
+  let orderedItems: string[] = [];
+
+  const flushBullet = (keySuffix: number) => {
+    if (bulletItems.length === 0) return;
+    blocks.push(
+      <ul key={`ul-${keySuffix}`} className="my-1 min-w-0 list-disc space-y-1 pl-4 break-words [overflow-wrap:anywhere]">
+        {bulletItems.map((item, idx) => (
+          <li key={idx} className="min-w-0 break-words [overflow-wrap:anywhere]">
+            {renderInlineFormatted(item)}
+          </li>
+        ))}
+      </ul>,
+    );
+    bulletItems = [];
+  };
+
+  const flushOrdered = (keySuffix: number) => {
+    if (orderedItems.length === 0) return;
+    blocks.push(
+      <ol key={`ol-${keySuffix}`} className="my-1 min-w-0 list-decimal space-y-1 pl-5 break-words [overflow-wrap:anywhere]">
+        {orderedItems.map((item, idx) => (
+          <li key={idx} className="min-w-0 break-words [overflow-wrap:anywhere]">
+            {renderInlineFormatted(item)}
+          </li>
+        ))}
+      </ol>,
+    );
+    orderedItems = [];
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      flushBullet(idx);
+      flushOrdered(idx);
+      return;
+    }
+    const bulletMatch = trimmed.match(/^[-*]\s+(.*)$/);
+    if (bulletMatch) {
+      flushOrdered(idx);
+      bulletItems.push(bulletMatch[1]);
+      return;
+    }
+    const orderedMatch = trimmed.match(/^\d+[.)]\s+(.*)$/);
+    if (orderedMatch) {
+      flushBullet(idx);
+      orderedItems.push(orderedMatch[1]);
+      return;
+    }
+    flushBullet(idx);
+    flushOrdered(idx);
+    blocks.push(
+      <p key={`p-${idx}`} className="min-w-0 leading-relaxed break-words [overflow-wrap:anywhere]">
+        {renderInlineFormatted(trimmed)}
+      </p>,
+    );
+  });
+
+  flushBullet(lines.length);
+  flushOrdered(lines.length);
+  return <div className="min-w-0 space-y-1.5 break-words [overflow-wrap:anywhere]">{blocks}</div>;
+}
+
 export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProps) {
   const [settings, setSettings] = useState<ChatSettings>(() => loadChatSettings());
   const [draftSettings, setDraftSettings] = useState<ChatSettings>(() => loadChatSettings());
@@ -58,12 +159,47 @@ export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProp
   const [historyByLesson, setHistoryByLesson] = useState<Record<string, ChatMessage[]>>({});
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(false);
+  const [thinkingIdx, setThinkingIdx] = useState(0);
+  const [typingState, setTypingState] = useState<{ id: string; shown: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!loading) {
+      setThinkingIdx(0);
+      return;
+    }
+    setThinkingIdx(Math.floor(Math.random() * THINKING_PHRASES.length));
+    const timer = window.setInterval(() => {
+      setThinkingIdx((prev) => (prev + 1) % THINKING_PHRASES.length);
+    }, 1800);
+    return () => window.clearInterval(timer);
+  }, [loading]);
 
   const messages = historyByLesson[context.lessonId] ?? [];
   const hasApiKey = Boolean(settings.apiKey.trim());
   const displayName = settings.userName.trim() || 'Praktikan';
+
+  useEffect(() => {
+    if (!typingState) return;
+    const targetMsg = messages.find((m) => m.id === typingState.id);
+    if (!targetMsg) {
+      setTypingState(null);
+      return;
+    }
+    const total = targetMsg.content.length;
+    if (typingState.shown >= total) {
+      setTypingState(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setTypingState((prev) =>
+        prev ? { id: prev.id, shown: Math.min(total, prev.shown + 2) } : null,
+      );
+      endRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+    }, 28);
+    return () => window.clearTimeout(timer);
+  }, [typingState, messages]);
 
   useEffect(() => {
     setError(null);
@@ -188,10 +324,17 @@ export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProp
         role: 'assistant',
         content: replyText,
       };
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       setHistoryByLesson((prev) => ({
         ...prev,
         [context.lessonId]: [...(prev[context.lessonId] ?? nextHistory), assistantMsg],
       }));
+      if (!prefersReduced && assistantMsg.content.length > 0) {
+        setTypingState({ id: assistantMsg.id, shown: 1 });
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal mengirim pesan.';
       setError(msg);
@@ -205,6 +348,7 @@ export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProp
       ...prev,
       [context.lessonId]: [],
     }));
+    setTypingState(null);
     setError(null);
   };
 
@@ -220,7 +364,7 @@ export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProp
       <div className="flex items-start justify-between gap-2 border-b border-[var(--border)] px-4 py-3.5">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-bold text-[var(--text)]">Asisten Modul</h2>
+            <h2 className="text-sm font-bold text-[var(--text)]">Deepy</h2>
             <span className="inline-flex items-center gap-1 rounded-[4px] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-text)]">
               <Lock className="h-2.5 w-2.5" aria-hidden="true" />
               Terisolasi
@@ -358,7 +502,7 @@ export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProp
         </form>
       ) : (
         <>
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-y-contain p-4">
+          <div className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-y-contain p-4">
             {messages.length === 0 ? (
               <div className="space-y-4">
                 <div className="panel-muted space-y-1.5 p-3.5 text-sm">
@@ -366,7 +510,7 @@ export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProp
                     Halo {displayName}!
                   </p>
                   <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                    Saya asisten khusus modul <strong>{context.lessonTitle}</strong>. Pengetahuan saya diisolasi hanya untuk modul ini agar jawaban tetap fokus.
+                    Saya Deepy, asisten khusus materi <strong>{context.lessonTitle}</strong>. Jawaban default dibuat singkat ke inti agar cepat dipahami.
                   </p>
                 </div>
 
@@ -393,13 +537,27 @@ export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProp
                   className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   <div
-                    className={`max-w-[88%] whitespace-pre-wrap rounded-[8px] px-3.5 py-2.5 text-sm leading-relaxed ${
+                    className={`min-w-0 max-w-[90%] overflow-hidden rounded-[8px] px-3.5 py-2.5 text-sm leading-relaxed break-words [overflow-wrap:anywhere] ${
                       msg.role === 'user'
-                        ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                        ? 'whitespace-pre-wrap bg-[var(--accent)] text-[var(--on-accent)]'
                         : 'border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]'
                     }`}
                   >
-                    {msg.content}
+                    {msg.role === 'assistant' ? (
+                      typingState?.id === msg.id ? (
+                        <div>
+                          {renderDeepyMessage(msg.content.slice(0, typingState.shown))}
+                          <span
+                            aria-hidden="true"
+                            className="deepy-caret ml-0.5 inline-block h-3.5 w-[2px] bg-[var(--accent)] align-middle"
+                          />
+                        </div>
+                      ) : (
+                        renderDeepyMessage(msg.content)
+                      )
+                    ) : (
+                      msg.content
+                    )}
                   </div>
                 </div>
               ))
@@ -409,10 +567,14 @@ export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProp
               <div
                 role="status"
                 aria-live="polite"
-                className="flex items-center gap-2 text-xs text-[var(--text-muted)]"
+                className="flex items-center gap-2.5 self-start rounded-[8px] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-xs text-[var(--text-muted)]"
               >
-                <Loader2 className="h-4 w-4 animate-spin text-[var(--accent)]" aria-hidden="true" />
-                <span>Menyusun jawaban untuk modul ini...</span>
+                <span className="inline-flex items-center gap-1" aria-hidden="true">
+                  <span className="deepy-dot h-1.5 w-1.5 rounded-full bg-[var(--accent)]" style={{ animationDelay: '0ms' }} />
+                  <span className="deepy-dot h-1.5 w-1.5 rounded-full bg-[var(--accent)]" style={{ animationDelay: '180ms' }} />
+                  <span className="deepy-dot h-1.5 w-1.5 rounded-full bg-[var(--accent)]" style={{ animationDelay: '360ms' }} />
+                </span>
+                <span>{THINKING_PHRASES[thinkingIdx]}</span>
               </div>
             )}
 
@@ -427,20 +589,32 @@ export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProp
             }}
             className="border-t border-[var(--border)] p-3"
           >
-            <div className="flex items-end gap-2">
+            <div className="flex items-stretch gap-2">
               <textarea
-                rows={2}
+                rows={1}
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 onKeyDown={(e) => {
+                  if (e.key === 'Enter' && e.altKey) {
+                    e.preventDefault();
+                    const el = e.currentTarget;
+                    const start = el.selectionStart ?? inputText.length;
+                    const end = el.selectionEnd ?? inputText.length;
+                    const nextVal = `${inputText.slice(0, start)}\n${inputText.slice(end)}`;
+                    setInputText(nextVal);
+                    requestAnimationFrame(() => {
+                      el.selectionStart = el.selectionEnd = start + 1;
+                    });
+                    return;
+                  }
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     void handleSend();
                   }
                 }}
                 placeholder={`Tanya soal "${context.lessonTitle}"...`}
-                aria-label="Pertanyaan untuk asisten modul"
-                className="min-h-[44px] flex-1 resize-none rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)]"
+                aria-label="Pertanyaan untuk Deepy"
+                className="h-[46px] flex-1 resize-none rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm leading-[24px] text-[var(--text)]"
               />
               <Button
                 variant="primary"
@@ -448,13 +622,13 @@ export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProp
                 type="submit"
                 disabled={loading || !inputText.trim()}
                 aria-label="Kirim pesan"
-                className="tap-target shrink-0 px-3"
+                className="h-[46px] w-[46px] shrink-0 p-0"
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
-            <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">
-              Provider: <span className="font-mono">{settings.provider}</span> | Enter kirim, Shift+Enter baris baru.
+            <p className="mt-1.5 pl-[13px] text-[11px] text-[var(--text-muted)]">
+              Enter untuk kirim, Alt+Enter untuk baris baru.
             </p>
           </form>
         </>
@@ -475,7 +649,7 @@ export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProp
 
       {/* Single responsive chatbot panel: drag-resizable docked push-drawer on desktop, floating card on mobile */}
       <aside
-        aria-label="Asisten chatbot modul"
+        aria-label="Deepy asisten modul"
         aria-hidden={!open}
         {...(!open ? { inert: true } : {})}
         style={{ '--chat-w': `${panelWidth}px` } as React.CSSProperties}
@@ -523,11 +697,11 @@ export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProp
         <button
           type="button"
           onClick={() => onToggleOpen(true)}
-          aria-label="Buka asisten chatbot modul"
+          aria-label="Buka Deepy"
           className="fixed right-5 bottom-5 z-40 inline-flex min-h-[52px] items-center gap-2 rounded-[10px] border border-[var(--accent)] bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)] shadow-md transition-colors hover:bg-[var(--accent-hover)] cursor-pointer"
         >
           <MessageSquare className="h-5 w-5" aria-hidden="true" />
-          <span>Tanya Modul</span>
+          <span>Deepy</span>
         </button>
       )}
     </>

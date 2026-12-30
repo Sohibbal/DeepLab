@@ -32,29 +32,51 @@ describe('DeepLab integration & delivery gate', () => {
   it('renders HomePage with all 4 menus, interactive showcase tabs, and toggles Dark Mode & Projector Mode', () => {
     renderAt('/');
     expect(screen.getByRole('heading', { name: 'Fondasi Kuat Memahami Cara Kerja Algoritma AI' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Mulai Belajar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Eksplor/i })).toBeInTheDocument();
+    expect(screen.queryByText('Praktikum Kecerdasan Buatan TI-2025 (TIS31233)')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Mulai dari AI Klasik' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Simulator Backpropagation' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Modul Pembelajaran' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Cara Kerja Algoritma AI' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Tim Pengembang' })).toBeInTheDocument();
+    expect(screen.getByText('M. Sohibbal')).toBeInTheDocument();
+    expect(screen.getByText('Muhamad Radityo Pratama')).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/Cari materi atau istilah/i)).not.toBeInTheDocument();
+    // Landing page navbar uses section buttons instead of module routes
+    const mainNav = screen.getByRole('navigation', { name: 'Navigasi utama' });
+    expect(within(mainNav).getByRole('button', { name: 'Modul Pembelajaran' })).toBeInTheDocument();
+    expect(within(mainNav).getByRole('button', { name: 'Cara Kerja Algoritma' })).toBeInTheDocument();
+    expect(within(mainNav).getByRole('button', { name: 'Tim Pengembang' })).toBeInTheDocument();
     expect(screen.getAllByText('AI Klasik').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Machine Learning').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Deep Learning').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Generative AI').length).toBeGreaterThan(0);
 
-    // Interactive showcase tab switches preview panel
-    fireEvent.click(screen.getByRole('tab', { name: /Generative AI/i }));
+    // Interactive algorithm showcase tab switches preview panel
+    fireEvent.click(screen.getByRole('tab', { name: /Self-Attention/i }));
     expect(screen.getByText(/Pratinjau Heatmap Self-Attention/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Aktifkan mode gelap' }));
+    // Default theme is Dark Mode
     expect(document.documentElement.classList.contains('dark')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Aktifkan mode terang' }));
     expect(document.documentElement.classList.contains('dark')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Aktifkan mode gelap' }));
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Aktifkan mode proyektor' }));
-    expect(document.documentElement.classList.contains('projector-mode')).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Keluar mode proyektor' }));
-    expect(document.documentElement.classList.contains('projector-mode')).toBe(false);
+    // Search and projector toggle buttons are removed on landing page navbar
+    expect(screen.queryByRole('button', { name: 'Cari glosarium' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cari seluruh halaman' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Aktifkan mode proyektor' })).not.toBeInTheDocument();
   });
 
   it('orders AI Klasik as Persiapan -> Glosarium (A-Z, no search) -> Pengenalan (image placeholder) -> Ruang Masalah', () => {
     renderAt('/ai-klasik');
     expect(screen.getByRole('heading', { name: 'Persiapan Belajar AI Klasik' })).toBeInTheDocument();
+    // Mulai Belajar & projector toggle hidden inside module workspace; global search visible
+    expect(screen.queryByRole('link', { name: 'Mulai Belajar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Aktifkan mode proyektor' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cari seluruh halaman' })).toBeInTheDocument();
     // Breadcrumb text removed
     expect(screen.queryByRole('link', { name: 'Beranda' })).not.toBeInTheDocument();
 
@@ -106,7 +128,7 @@ describe('DeepLab integration & delivery gate', () => {
     expect(nextBtn).toBeEnabled();
 
     // Open chatbot, confirm Nama Model input is removed, save nickname + API key
-    fireEvent.click(screen.getByRole('button', { name: 'Buka asisten chatbot modul' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Buka Deepy' }));
     expect(screen.queryByText('Nama Model')).not.toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText(/Adi, Rina/i), { target: { value: 'Bima' } });
     fireEvent.change(screen.getByPlaceholderText('gsk_...'), { target: { value: 'gsk_local_test' } });
