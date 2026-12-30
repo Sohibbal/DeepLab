@@ -103,8 +103,8 @@ export function FuzzySimulator() {
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_1.35fr]">
-        <div className="space-y-4">
+      <div className="space-y-5">
+        <div className="space-y-5">
           <div className="card-surface space-y-3 p-5">
             <h3 className="font-semibold text-[var(--text)]">1. Derajat Keanggotaan (Fuzzifikasi)</h3>
             <div className="space-y-2 text-sm">

@@ -51,3 +51,27 @@ export function activationLatex(fn: ActivationId): string {
       return 'z \\ge 0 ? z : 0.01z';
   }
 }
+
+export interface ActivationCurvePoint {
+  z: number;
+  fx: number;
+  dfx: number;
+}
+
+export function sampleActivationCurve(
+  fn: ActivationId,
+  minZ = -6,
+  maxZ = 6,
+  step = 0.25,
+): ActivationCurvePoint[] {
+  const pts: ActivationCurvePoint[] = [];
+  for (let z = minZ; z <= maxZ + 1e-9; z += step) {
+    const rz = Number(z.toFixed(2));
+    pts.push({
+      z: rz,
+      fx: Number(runActivation(fn, rz).toFixed(4)),
+      dfx: Number(runActivationDerivative(fn, rz).toFixed(4)),
+    });
+  }
+  return pts;
+}

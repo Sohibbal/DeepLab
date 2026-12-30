@@ -158,8 +158,8 @@ export function SearchSimulator() {
       </div>
 
       {snap && current && (
-        <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
-          <div className="card-surface p-4">
+        <div className="space-y-5">
+          <div className="card-surface p-5">
             <div className="mb-3 flex flex-wrap gap-3 text-xs text-[var(--text-muted)]">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent)]" /> Current
@@ -178,7 +178,7 @@ export function SearchSimulator() {
             <div className="overflow-x-auto">
               <svg
                 viewBox="0 0 600 320"
-                className="h-auto w-full min-w-[440px]"
+                className="mx-auto h-auto w-full min-w-[440px] max-w-[760px]"
                 role="img"
                 aria-label="Graph ruang masalah kampus"
               >

@@ -33,32 +33,33 @@ export function Layout({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   const isWorkspaceRoute = NAV_ITEMS.some((item) => location.pathname.startsWith(item.to));
+  const isHomeRoute = location.pathname === '/';
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg)] text-[var(--text)]">
       <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]">
         <div
-          className={`flex h-16 items-center justify-between gap-3 px-4 sm:px-6 ${
-            isWorkspaceRoute ? 'w-full' : 'mx-auto max-w-7xl'
+          className={`flex h-[72px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 ${
+            isWorkspaceRoute ? 'w-full' : 'mx-auto max-w-[1320px]'
           }`}
         >
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-7 lg:gap-9">
             <Link
               to="/"
-              className="flex min-h-[44px] items-center text-xl font-bold tracking-[-0.025em] text-[var(--text)]"
+              className="flex min-h-[44px] items-center text-[22px] font-bold tracking-[-0.03em] text-[var(--text)]"
               onClick={() => setMobileOpen(false)}
             >
               Deep<span className="text-[var(--accent)]">Lab</span>
             </Link>
 
             {!projectorMode && (
-              <nav aria-label="Navigasi utama" className="hidden items-center gap-1 lg:flex">
+              <nav aria-label="Navigasi utama" className="hidden items-center gap-1.5 lg:flex">
                 {NAV_ITEMS.map((item) => (
                   <NavLink
                     key={item.to}
                     to={item.to}
                     className={({ isActive }) =>
-                      `inline-flex min-h-[40px] items-center rounded-[6px] px-3 py-1.5 text-sm font-medium transition-colors ${
+                      `inline-flex min-h-[40px] items-center rounded-[6px] px-3.5 py-2 text-[14.5px] font-medium transition-colors ${
                         isActive
                           ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
                           : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
@@ -72,50 +73,54 @@ export function Layout({ children }: { children: ReactNode }) {
             )}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <Button
-              variant="secondary"
+              variant="ghost"
               size="sm"
               onClick={() => setGlossaryOpen(true)}
               aria-label="Cari glosarium"
               className="min-h-[44px] px-3"
             >
-              <Search className="h-4 w-4" aria-hidden="true" />
+              <Search className="h-[18px] w-[18px]" aria-hidden="true" />
               <span className="hidden sm:inline">Glosarium</span>
             </Button>
 
             <Button
-              variant={projectorMode ? 'primary' : 'secondary'}
+              variant={projectorMode ? 'primary' : 'ghost'}
               size="sm"
               onClick={toggleProjectorMode}
               aria-pressed={projectorMode}
               aria-label={projectorMode ? 'Keluar mode proyektor' : 'Aktifkan mode proyektor'}
-              className="min-h-[44px] px-3"
+              className="tap-target px-2.5"
               title="Perbesar teks untuk proyektor kelas"
             >
               {projectorMode ? (
-                <Minimize2 className="h-4 w-4" aria-hidden="true" />
+                <Minimize2 className="h-[18px] w-[18px]" aria-hidden="true" />
               ) : (
-                <Maximize2 className="h-4 w-4" aria-hidden="true" />
+                <Maximize2 className="h-[18px] w-[18px]" aria-hidden="true" />
               )}
-              <span className="hidden xl:inline">
-                {projectorMode ? 'Normal' : 'Proyektor'}
-              </span>
             </Button>
 
             <Button
-              variant="secondary"
+              variant="ghost"
               size="sm"
               onClick={toggleTheme}
               aria-label={theme === 'light' ? 'Aktifkan mode gelap' : 'Aktifkan mode terang'}
               className="tap-target px-2.5"
             >
               {theme === 'light' ? (
-                <Moon className="h-4 w-4" aria-hidden="true" />
+                <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
               ) : (
-                <Sun className="h-4 w-4" aria-hidden="true" />
+                <Sun className="h-[18px] w-[18px]" aria-hidden="true" />
               )}
             </Button>
+
+            <Link
+              to="/ai-klasik"
+              className="hidden min-h-[42px] items-center justify-center rounded-[6px] bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-hover)] sm:inline-flex"
+            >
+              Mulai Belajar
+            </Link>
 
             <Button
               variant="secondary"
@@ -176,18 +181,12 @@ export function Layout({ children }: { children: ReactNode }) {
         )}
       </header>
 
-      <main
-        className={
-          isWorkspaceRoute
-            ? 'w-full flex-1'
-            : `mx-auto w-full flex-1 px-4 py-6 sm:px-6 ${projectorMode ? 'max-w-[1440px]' : 'max-w-7xl'}`
-        }
-      >
+      <main className={isWorkspaceRoute || isHomeRoute ? 'w-full flex-1' : 'mx-auto w-full max-w-[1320px] flex-1 px-4 py-8 sm:px-6 lg:px-8'}>
         {children}
       </main>
 
       <footer className="border-t border-[var(--border)] bg-[var(--surface)] py-5 text-sm text-[var(--text-muted)]">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="mx-auto flex max-w-[1320px] flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <p>
             <strong className="text-[var(--text)]">DeepLab</strong>: Media praktikum Kecerdasan Buatan (Silabus AI TI-2025, TIS31233) dan AI modern.
           </p>

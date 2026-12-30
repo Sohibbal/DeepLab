@@ -29,13 +29,17 @@ describe('DeepLab integration & delivery gate', () => {
     window.localStorage.clear();
   });
 
-  it('renders HomePage with all 4 menus and toggles Dark Mode & Projector Mode', () => {
+  it('renders HomePage with all 4 menus, interactive showcase tabs, and toggles Dark Mode & Projector Mode', () => {
     renderAt('/');
-    expect(screen.getByRole('heading', { name: 'Laboratorium Interaktif Kecerdasan Buatan' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Fondasi Kuat Memahami Cara Kerja Algoritma AI' })).toBeInTheDocument();
     expect(screen.getAllByText('AI Klasik').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Machine Learning').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Deep Learning').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Generative AI').length).toBeGreaterThan(0);
+
+    // Interactive showcase tab switches preview panel
+    fireEvent.click(screen.getByRole('tab', { name: /Generative AI/i }));
+    expect(screen.getByText(/Pratinjau Heatmap Self-Attention/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Aktifkan mode gelap' }));
     expect(document.documentElement.classList.contains('dark')).toBe(true);
@@ -65,46 +69,93 @@ describe('DeepLab integration & delivery gate', () => {
     expect(termHeadings[0]).toContain('Belief dan Plausibility');
     expect(termHeadings[termHeadings.length - 1]).toContain('Terpisah Secara Linear');
 
-    // Lanjut from Glosarium enters Pengenalan Kecerdasan Buatan with image placeholder
-    fireEvent.click(screen.getByRole('button', { name: /Lanjut: Pengenalan Kecerdasan Buatan/i }));
+    // Lanjut from Glosarium enters Materi 1: Pengenalan Kecerdasan Buatan with image placeholder, case study & locked Lanjut
+    fireEvent.click(screen.getByRole('button', { name: /Lanjut: Materi 1: Pengenalan Kecerdasan Buatan/i }));
     expect(screen.getByRole('heading', { name: 'Pengenalan Kecerdasan Buatan' })).toBeInTheDocument();
     expect(screen.getByText('[PLACEHOLDER GAMBAR]')).toBeInTheDocument();
+    expect(screen.getByText('Memilih Pendekatan AI untuk Layanan Kampus')).toBeInTheDocument();
+
+    const nextBtn = screen.getByRole('button', { name: /Lanjut: Materi 2: Masalah dan Ruang Masalah/i });
+    expect(nextBtn).toBeDisabled();
+
+    // Solve wacana rumpang checkpoint to unlock Lanjut
+    fireEvent.change(screen.getByRole('textbox', { name: 'Isian b1' }), { target: { value: 'konsistensi' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Isian b2' }), { target: { value: 'soft computing' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Periksa Jawaban' }));
+    expect(nextBtn).toBeEnabled();
 
     // Lanjut enters Masalah dan Ruang Masalah
-    fireEvent.click(screen.getByRole('button', { name: /Lanjut: Masalah dan Ruang Masalah/i }));
-    expect(screen.getByRole('heading', { name: /Masalah dan Ruang Masalah/i })).toBeInTheDocument();
+    fireEvent.click(nextBtn);
+    expect(screen.getByRole('heading', { level: 1, name: /Masalah dan Ruang Masalah/i })).toBeInTheDocument();
   });
 
-  it('embeds simulators directly inside their respective theory modules and keeps chatbot isolated', () => {
+  it('embeds simulators directly inside their respective theory modules, removes model input from chatbot, and gates Mini IDE', async () => {
     renderAt('/deep-learning?tab=simulator&sim=backprop');
     // Resolves directly to the Forward & Backpropagation theory module WITH embedded simulator
-    expect(screen.getByRole('heading', { name: /Forward Propagation dan Backpropagation/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Forward & Backpropagation Interaktif/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Forward Propagation & Backpropagation/i })).toBeInTheDocument();
+    expect(await screen.findByText(/Forward & Backpropagation Interaktif/i)).toBeInTheDocument();
 
-    // Open chatbot, save nickname + API key, verify focus is isolated to this exact module
+    // Mini IDE checkpoint gates Lanjut button until code blanks run and submit correctly
+    const nextBtn = screen.getByRole('button', { name: /Lanjut:/i });
+    expect(nextBtn).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Kode kosong b1' }), { target: { value: 'da_dz' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Kode kosong b2' }), { target: { value: 'lr' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Run & Cek Output' }));
+    expect(screen.getByText(/Kode berjalan benar/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Jawaban' }));
+    expect(nextBtn).toBeEnabled();
+
+    // Open chatbot, confirm Nama Model input is removed, save nickname + API key
     fireEvent.click(screen.getByRole('button', { name: 'Buka asisten chatbot modul' }));
+    expect(screen.queryByText('Nama Model')).not.toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText(/Adi, Rina/i), { target: { value: 'Bima' } });
     fireEvent.change(screen.getByPlaceholderText('gsk_...'), { target: { value: 'gsk_local_test' } });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan & Mulai Chat' }));
 
     expect(screen.getByText('Halo Bima!')).toBeInTheDocument();
-    expect(screen.getByText(/Fokus: Forward Propagation dan Backpropagation/)).toBeInTheDocument();
+    expect(screen.getByText(/Fokus: .*Forward Propagation & Backpropagation/)).toBeInTheDocument();
   });
 
   it('mounts every active simulator cleanly via its owning module route', () => {
     const routes = [
+      '/deep-learning?tab=simulator&sim=activation-explorer',
       '/deep-learning?tab=simulator&sim=backprop',
       '/deep-learning?tab=simulator&sim=gradient-descent',
+      '/deep-learning?tab=simulator&sim=cnn-stepper',
       '/ai-klasik?tab=simulator&sim=search',
       '/ai-klasik?tab=simulator&sim=fuzzy',
       '/ai-klasik?tab=simulator&sim=perceptron',
       '/machine-learning?tab=simulator&sim=linear-reg',
-      '/generative-ai?tab=teori',
+      '/machine-learning?tab=simulator&sim=knn',
+      '/machine-learning?tab=simulator&sim=clustering',
+      '/generative-ai?tab=simulator&sim=tokenizer-embedding',
+      '/generative-ai?tab=simulator&sim=self-attention',
+      '/generative-ai?tab=simulator&sim=sampling-explorer',
+      '/generative-ai?tab=simulator&sim=rag-flow',
     ];
 
     for (const r of routes) {
       const { unmount } = renderAt(r);
       expect(document.body.textContent?.length ?? 0).toBeGreaterThan(50);
+      unmount();
+    }
+  });
+
+  it('keeps identical max-w-6xl main content width across Materi with and without simulators', () => {
+    const urls = [
+      '/machine-learning?tab=teori&item=ml-pengenalan',
+      '/machine-learning?tab=teori&item=ml-jenis',
+      '/machine-learning?tab=teori&item=ml-bias-variance',
+      '/machine-learning?tab=teori&item=ml-regresi',
+      '/generative-ai?tab=teori&item=gen-evolusi',
+      '/generative-ai?tab=teori&item=gen-transformer',
+    ];
+
+    for (const url of urls) {
+      const { unmount } = renderAt(url);
+      const article = screen.getByRole('article');
+      expect(article.parentElement?.className).toContain('max-w-6xl');
+      expect(article.parentElement?.className).not.toContain('max-w-4xl');
       unmount();
     }
   });

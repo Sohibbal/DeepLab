@@ -127,9 +127,9 @@ export function PerceptronSimulator() {
         />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="card-surface p-4">
-          <svg viewBox="0 0 340 300" className="h-auto w-full" role="img" aria-label="Batas keputusan Perceptron">
+      <div className="space-y-5">
+        <div className="card-surface p-5">
+          <svg viewBox="0 0 340 300" className="mx-auto h-auto w-full max-w-[480px]" role="img" aria-label="Batas keputusan Perceptron">
             <rect x="30" y="20" width="280" height="250" fill="var(--surface-muted)" stroke="var(--border)" />
             <line x1="60" y1="240" x2="290" y2="240" stroke="var(--text-muted)" strokeWidth="1.2" />
             <line x1="60" y1="240" x2="60" y2="35" stroke="var(--text-muted)" strokeWidth="1.2" />

@@ -4,7 +4,6 @@ export interface ChatSettings {
   userName: string;
   provider: ChatProvider;
   apiKey: string;
-  model: string;
 }
 
 export interface ChatMessage {
@@ -21,9 +20,16 @@ export interface ModuleChatContext {
   contentText: string;
 }
 
-export const DEFAULT_MODELS: Record<ChatProvider, string> = {
-  groq: 'llama-3.3-70b-versatile',
-  gemini: 'gemini-2.0-flash',
+// Pool cadangan model free-tier terbaru jika query daftar model live gagal.
+// Saat API key aktif, DeepLab otomatis mengambil daftar model aktif dari provider lalu mengacaknya.
+export const MODEL_POOLS: Record<ChatProvider, string[]> = {
+  groq: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'],
+  gemini: [
+    'gemini-3.8-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+  ],
 };
 
 export const PROVIDER_INFO: Record<
@@ -45,13 +51,17 @@ export const PROVIDER_INFO: Record<
 };
 
 const SETTINGS_STORAGE_KEY = 'deeplab_chat_settings';
+const liveModelCache = new Map<string, string[]>();
+
+export function clearLiveModelCache(): void {
+  liveModelCache.clear();
+}
 
 export function getDefaultChatSettings(): ChatSettings {
   return {
     userName: '',
     provider: 'groq',
     apiKey: '',
-    model: DEFAULT_MODELS.groq,
   };
 }
 
@@ -65,10 +75,6 @@ export function loadChatSettings(): ChatSettings {
       userName: typeof parsed.userName === 'string' ? parsed.userName : '',
       provider,
       apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
-      model:
-        typeof parsed.model === 'string' && parsed.model.trim()
-          ? parsed.model.trim()
-          : DEFAULT_MODELS[provider],
     };
   } catch {
     return getDefaultChatSettings();
@@ -87,7 +93,92 @@ export function clearChatApiKey(): ChatSettings {
   const current = loadChatSettings();
   const next: ChatSettings = { ...current, apiKey: '' };
   saveChatSettings(next);
+  clearLiveModelCache();
   return next;
+}
+
+export function shuffleModels(models: string[], rng: () => number = Math.random): string[] {
+  const copy = [...models];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function isUsableGroqChatModel(id: string): boolean {
+  const lower = id.toLowerCase();
+  const excluded = [
+    'whisper',
+    'guard',
+    'safeguard',
+    'tts',
+    'audio',
+    'embed',
+    'playai',
+    'orpheus',
+    'compound',
+  ];
+  return !excluded.some((kw) => lower.includes(kw));
+}
+
+function isUsableGeminiChatModel(name: string, methods?: string[]): boolean {
+  if (methods && !methods.includes('generateContent')) return false;
+  const lower = name.toLowerCase();
+  const excluded = [
+    'embedding',
+    'aqa',
+    'imagen',
+    'veo',
+    'tts',
+    'audio',
+    'live',
+    'robotics',
+    'deep-research',
+  ];
+  return lower.includes('gemini') && !excluded.some((kw) => lower.includes(kw));
+}
+
+async function discoverLiveModels(provider: ChatProvider, apiKey: string): Promise<string[]> {
+  const cacheKey = `${provider}:${apiKey.slice(0, 12)}:${apiKey.slice(-6)}`;
+  const cached = liveModelCache.get(cacheKey);
+  if (cached && cached.length > 0) return cached;
+
+  try {
+    if (provider === 'groq') {
+      const res = await fetch('https://api.groq.com/openai/v1/models', {
+        headers: { Authorization: `Bearer ${apiKey}` },
+      });
+      if (!res.ok) return MODEL_POOLS.groq;
+      const data = (await res.json()) as { data?: { id?: string; active?: boolean }[] };
+      const models = (data.data ?? [])
+        .filter((m) => typeof m.id === 'string' && m.active !== false && isUsableGroqChatModel(m.id))
+        .map((m) => m.id as string);
+      if (models.length > 0) {
+        liveModelCache.set(cacheKey, models);
+        return models;
+      }
+      return MODEL_POOLS.groq;
+    }
+
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+    );
+    if (!res.ok) return MODEL_POOLS.gemini;
+    const data = (await res.json()) as {
+      models?: { name?: string; supportedGenerationMethods?: string[] }[];
+    };
+    const models = (data.models ?? [])
+      .filter((m) => typeof m.name === 'string' && isUsableGeminiChatModel(m.name, m.supportedGenerationMethods))
+      .map((m) => (m.name as string).replace(/^models\//, ''));
+    if (models.length > 0) {
+      liveModelCache.set(cacheKey, models);
+      return models;
+    }
+    return MODEL_POOLS.gemini;
+  } catch {
+    return MODEL_POOLS[provider];
+  }
 }
 
 export function buildIsolatedSystemPrompt(ctx: ModuleChatContext, userName: string): string {
@@ -111,28 +202,123 @@ export function buildIsolatedSystemPrompt(ctx: ModuleChatContext, userName: stri
   ].join('\n');
 }
 
-function mapHttpError(status: number, provider: ChatProvider): string {
+async function extractErrorDetail(response: Response): Promise<string> {
+  try {
+    const raw = await response.text();
+    if (!raw) return '';
+    try {
+      const json = JSON.parse(raw) as { error?: { message?: string } | string };
+      if (typeof json.error === 'string') return json.error;
+      if (json.error && typeof json.error.message === 'string') return json.error.message;
+    } catch {
+      return raw.slice(0, 180);
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+function mapHttpError(status: number, provider: ChatProvider, detail: string): string {
   const label = provider === 'groq' ? 'Groq' : 'Gemini';
+  const suffix = detail ? ` Detail: ${detail}` : '';
   if (status === 401 || status === 403) {
-    return `API key ${label} ditolak (${status}). Periksa kembali key Anda di pengaturan chatbot.`;
+    return `API key ${label} ditolak (${status}). Periksa kembali key Anda di pengaturan chatbot.${suffix}`;
   }
   if (status === 429) {
-    return `Batas kuota free tier ${label} tercapai (429). Tunggu sebentar lalu coba kirim ulang.`;
+    return `Batas kuota free tier ${label} tercapai (429). Tunggu sebentar lalu coba kirim ulang.${suffix}`;
   }
   if (status === 404) {
-    return `Model ${label} tidak ditemukan (404). Cek nama model di pengaturan chatbot.`;
+    return `Model ${label} sedang tidak tersedia (404).${suffix}`;
   }
-  return `Permintaan ke ${label} gagal (status ${status}). Periksa koneksi atau coba lagi.`;
+  return `Permintaan ke ${label} gagal (status ${status}).${suffix}`;
+}
+
+async function callSingleModel(
+  provider: ChatProvider,
+  model: string,
+  apiKey: string,
+  systemPrompt: string,
+  recentHistory: ChatMessage[],
+): Promise<{ ok: true; text: string } | { ok: false; status: number; message: string; detail: string }> {
+  if (provider === 'groq') {
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.4,
+        max_tokens: 700,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          ...recentHistory.map((m) => ({ role: m.role, content: m.content })),
+        ],
+      }),
+    });
+
+    if (!response.ok) {
+      const detail = await extractErrorDetail(response);
+      return { ok: false, status: response.status, message: mapHttpError(response.status, 'groq', detail), detail };
+    }
+
+    const data = (await response.json()) as {
+      choices?: { message?: { content?: string } }[];
+    };
+    const text = data.choices?.[0]?.message?.content?.trim();
+    if (!text) {
+      return { ok: false, status: 500, message: 'Groq mengembalikan respons kosong.', detail: '' };
+    }
+    return { ok: true, text };
+  }
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      system_instruction: { parts: [{ text: systemPrompt }] },
+      contents: recentHistory.map((m) => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.content }],
+      })),
+      generationConfig: {
+        temperature: 0.4,
+        maxOutputTokens: 700,
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    const detail = await extractErrorDetail(response);
+    return { ok: false, status: response.status, message: mapHttpError(response.status, 'gemini', detail), detail };
+  }
+
+  const data = (await response.json()) as {
+    candidates?: { content?: { parts?: { text?: string }[] } }[];
+  };
+  const text = data.candidates?.[0]?.content?.parts
+    ?.map((p) => p.text ?? '')
+    .join('')
+    .trim();
+  if (!text) {
+    return { ok: false, status: 500, message: 'Gemini mengembalikan respons kosong.', detail: '' };
+  }
+  return { ok: true, text };
 }
 
 export async function sendModuleChatMessage({
   settings,
   context,
   history,
+  rng = Math.random,
 }: {
   settings: ChatSettings;
   context: ModuleChatContext;
   history: ChatMessage[];
+  rng?: () => number;
 }): Promise<string> {
   const apiKey = settings.apiKey.trim();
   if (!apiKey) {
@@ -140,74 +326,34 @@ export async function sendModuleChatMessage({
   }
 
   const systemPrompt = buildIsolatedSystemPrompt(context, settings.userName);
-  const model = settings.model.trim() || DEFAULT_MODELS[settings.provider];
   const recentHistory = history.slice(-12);
 
+  const livePool = await discoverLiveModels(settings.provider, apiKey);
+  const rotatedModels = shuffleModels(livePool, rng);
+
+  let lastError = 'Gagal menghubungi layanan API.';
+
   try {
-    if (settings.provider === 'groq') {
-      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          temperature: 0.4,
-          max_tokens: 700,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            ...recentHistory.map((m) => ({ role: m.role, content: m.content })),
-          ],
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(mapHttpError(response.status, 'groq'));
+    for (const model of rotatedModels) {
+      const result = await callSingleModel(settings.provider, model, apiKey, systemPrompt, recentHistory);
+      if (result.ok) {
+        return result.text;
       }
-
-      const data = (await response.json()) as {
-        choices?: { message?: { content?: string } }[];
-      };
-      const text = data.choices?.[0]?.message?.content?.trim();
-      if (!text) {
-        throw new Error('Groq mengembalikan respons kosong.');
+      lastError = result.message;
+      // Jangan retry model lain bila API key memang tidak valid
+      if (result.status === 401 || result.status === 403) {
+        throw new Error(result.message);
       }
-      return text;
+      // Retry model lain jika rate limit (429), model tidak ada (404), atau decommissioned/unsupported (400)
+      const isModelIssue =
+        result.status === 429 ||
+        result.status === 404 ||
+        (result.status === 400 && /decommission|not found|not supported|deprecated|invalid model/i.test(result.detail));
+      if (!isModelIssue) {
+        throw new Error(result.message);
+      }
     }
-
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemPrompt }] },
-        contents: recentHistory.map((m) => ({
-          role: m.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: m.content }],
-        })),
-        generationConfig: {
-          temperature: 0.4,
-          maxOutputTokens: 700,
-        },
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error(mapHttpError(response.status, 'gemini'));
-    }
-
-    const data = (await response.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
-    };
-    const text = data.candidates?.[0]?.content?.parts
-      ?.map((p) => p.text ?? '')
-      .join('')
-      .trim();
-    if (!text) {
-      throw new Error('Gemini mengembalikan respons kosong.');
-    }
-    return text;
+    throw new Error(lastError);
   } catch (err) {
     if (err instanceof Error && err.message) {
       if (/Failed to fetch|NetworkError/i.test(err.message)) {

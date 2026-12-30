@@ -235,10 +235,10 @@ export function LinearRegressionSimulator() {
             <p className="text-sm text-[var(--text-muted)]">{current.explanation}</p>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-2">
-            <div className="card-surface space-y-2 p-4">
+          <div className="space-y-5">
+            <div className="card-surface space-y-2 p-5">
               <h3 className="font-semibold text-[var(--text)]">Sebaran Data & Garis Regresi</h3>
-              <div className="h-[300px] w-full">
+              <div className="h-[280px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart data={scatterAndLine}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
@@ -258,9 +258,9 @@ export function LinearRegressionSimulator() {
               </div>
             </div>
 
-            <div className="card-surface space-y-2 p-4">
+            <div className="card-surface space-y-2 p-5">
               <h3 className="font-semibold text-[var(--text)]">Penurunan MSE per Epoch</h3>
-              <div className="h-[300px] w-full">
+              <div className="h-[260px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={mseCurve}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />

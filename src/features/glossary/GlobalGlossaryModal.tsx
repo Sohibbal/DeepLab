@@ -35,7 +35,7 @@ export function GlobalGlossaryModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Glosarium Lintas Menu"
+      title="Glosarium Lintas Modul"
       description="Cari istilah AI Klasik, Machine Learning, Deep Learning, dan Generative AI. Pintasan: Ctrl+K atau tombol /."
       maxWidthClass="max-w-3xl"
     >
@@ -59,10 +59,10 @@ export function GlobalGlossaryModal({
           <select
             value={menuFilter}
             onChange={(e) => setMenuFilter(e.target.value)}
-            aria-label="Filter menu glosarium"
+            aria-label="Filter modul glosarium"
             className="min-h-[44px] rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--text)]"
           >
-            <option value="all">Semua menu ({ALL_GLOSSARY.length})</option>
+            <option value="all">Semua modul ({ALL_GLOSSARY.length})</option>
             <option value="ai-klasik">AI Klasik</option>
             <option value="machine-learning">Machine Learning</option>
             <option value="deep-learning">Deep Learning</option>
@@ -73,7 +73,7 @@ export function GlobalGlossaryModal({
         {filtered.length === 0 ? (
           <EmptyState
             title="Istilah tidak ditemukan"
-            description="Tidak ada istilah yang cocok dengan kata kunci atau filter menu saat ini."
+            description="Tidak ada istilah yang cocok dengan kata kunci atau filter modul saat ini."
             actionLabel="Reset pencarian"
             onAction={() => {
               setQuery('');

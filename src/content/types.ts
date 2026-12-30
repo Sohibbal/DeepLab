@@ -14,6 +14,41 @@ export interface PrepGuide {
   quickChecklist: string[];
 }
 
+export interface CaseStudyBlock {
+  title: string;
+  scenario: string;
+  inputs: string[];
+  steps: string[];
+  result: string;
+}
+
+export interface MediaSlot {
+  kind: 'image' | 'video';
+  title: string;
+  caption: string;
+  src?: string;
+}
+
+export interface TopicSubSection {
+  id: string;
+  badge?: string;
+  title: string;
+  summary: string;
+  points: string[];
+  formulaLatex?: string;
+  imagePlaceholder?: {
+    title: string;
+    caption: string;
+    src?: string;
+  };
+}
+
+export interface ComparisonTableData {
+  title: string;
+  headers: string[];
+  rows: string[][];
+}
+
 export interface TheoryTopic {
   id: string;
   title: string;
@@ -28,6 +63,9 @@ export interface TheoryTopic {
     caption: string;
     src?: string;
   };
+  comparisonTable?: ComparisonTableData;
+  subSections?: TopicSubSection[];
+  simulatorIds?: string[];
   simulatorId?: string;
   simulatorNote?: string;
   bridgeLink?: {
@@ -56,6 +94,46 @@ export interface GlossaryEntry {
   formulaLatex?: string;
   example?: string;
 }
+
+export interface ClozeBlank {
+  id: string;
+  answer: string;
+  aliases?: string[];
+  placeholder?: string;
+}
+
+export interface ClozeExercise {
+  kind: 'cloze';
+  title: string;
+  instruction: string;
+  // Potongan teks dan ID blank secara bergantian, format "{{id}}"
+  passage: string;
+  blanks: ClozeBlank[];
+  hint: string;
+}
+
+export interface CodeBlank {
+  id: string;
+  answer: string;
+  aliases?: string[];
+  placeholder?: string;
+  widthCh?: number;
+}
+
+export interface CodeLabExercise {
+  kind: 'code';
+  title: string;
+  instruction: string;
+  language: 'python';
+  // Template kode dengan token "{{id}}" untuk bagian rumpang
+  codeTemplate: string;
+  blanks: CodeBlank[];
+  testInputLabel: string;
+  expectedOutput: string;
+  hint: string;
+}
+
+export type ModuleExercise = ClozeExercise | CodeLabExercise;
 
 export interface MenuDefinition {
   id: MenuId;

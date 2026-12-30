@@ -11,7 +11,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  DEFAULT_MODELS,
   PROVIDER_INFO,
   loadChatSettings,
   saveChatSettings,
@@ -30,10 +29,30 @@ interface ModuleChatbotProps {
   context: ModuleChatContext;
 }
 
+const MIN_PANEL_WIDTH = 320;
+const MAX_PANEL_WIDTH = 680;
+const DEFAULT_PANEL_WIDTH = 380;
+const WIDTH_STORAGE_KEY = 'deeplab_chat_width';
+
+function loadPanelWidth(): number {
+  try {
+    const raw = window.localStorage.getItem(WIDTH_STORAGE_KEY);
+    const parsed = raw ? Number(raw) : NaN;
+    if (Number.isFinite(parsed)) {
+      return Math.max(MIN_PANEL_WIDTH, Math.min(MAX_PANEL_WIDTH, parsed));
+    }
+  } catch {
+    // Abaikan bila localStorage dibatasi
+  }
+  return DEFAULT_PANEL_WIDTH;
+}
+
 export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProps) {
   const [settings, setSettings] = useState<ChatSettings>(() => loadChatSettings());
   const [draftSettings, setDraftSettings] = useState<ChatSettings>(() => loadChatSettings());
   const [showSettings, setShowSettings] = useState(() => !loadChatSettings().apiKey.trim());
+  const [panelWidth, setPanelWidth] = useState<number>(() => loadPanelWidth());
+  const [isResizing, setIsResizing] = useState(false);
 
   // Isolated conversation history keyed strictly by lessonId
   const [historyByLesson, setHistoryByLesson] = useState<Record<string, ChatMessage[]>>({});
@@ -64,13 +83,58 @@ export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProp
     return () => document.removeEventListener('keydown', onKey);
   }, [open, onToggleOpen]);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(WIDTH_STORAGE_KEY, String(Math.round(panelWidth)));
+    } catch {
+      // Abaikan
+    }
+  }, [panelWidth]);
+
+  useEffect(() => {
+    if (!isResizing) return;
+    const prevSelect = document.body.style.userSelect;
+    const prevCursor = document.body.style.cursor;
+    document.body.style.userSelect = 'none';
+    document.body.style.cursor = 'col-resize';
+
+    const onPointerMove = (e: PointerEvent) => {
+      const maxAllowed = Math.min(MAX_PANEL_WIDTH, Math.max(MIN_PANEL_WIDTH, Math.round(window.innerWidth * 0.6)));
+      const nextWidth = Math.round(window.innerWidth - e.clientX);
+      setPanelWidth(Math.max(MIN_PANEL_WIDTH, Math.min(maxAllowed, nextWidth)));
+    };
+
+    const onPointerUp = () => {
+      setIsResizing(false);
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    return () => {
+      document.body.style.userSelect = prevSelect;
+      document.body.style.cursor = prevCursor;
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+    };
+  }, [isResizing]);
+
+  const handleResizeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const maxAllowed = Math.min(MAX_PANEL_WIDTH, Math.max(MIN_PANEL_WIDTH, Math.round(window.innerWidth * 0.6)));
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setPanelWidth((w) => Math.min(maxAllowed, w + 24));
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setPanelWidth((w) => Math.max(MIN_PANEL_WIDTH, w - 24));
+    }
+  };
+
   const handleSaveSettings = (e: FormEvent) => {
     e.preventDefault();
     const cleaned: ChatSettings = {
       userName: draftSettings.userName.trim(),
       provider: draftSettings.provider,
       apiKey: draftSettings.apiKey.trim(),
-      model: draftSettings.model.trim() || DEFAULT_MODELS[draftSettings.provider],
     };
     saveChatSettings(cleaned);
     setSettings(cleaned);
@@ -238,7 +302,6 @@ export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProp
                 setDraftSettings({
                   ...draftSettings,
                   provider,
-                  model: DEFAULT_MODELS[provider],
                 });
               }}
               className="min-h-[42px] w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[var(--text)]"
@@ -276,18 +339,8 @@ export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProp
               />
             </div>
             <span className="text-xs text-[var(--text-muted)]">
-              {PROVIDER_INFO[draftSettings.provider].keyHint}
+              {PROVIDER_INFO[draftSettings.provider].keyHint}. Model digilir otomatis dari daftar free tier.
             </span>
-          </label>
-
-          <label className="block space-y-1">
-            <span className="font-medium text-[var(--text)]">Nama Model</span>
-            <input
-              type="text"
-              value={draftSettings.model}
-              onChange={(e) => setDraftSettings({ ...draftSettings, model: e.target.value })}
-              className="min-h-[42px] w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs text-[var(--text)]"
-            />
           </label>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
@@ -305,7 +358,7 @@ export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProp
         </form>
       ) : (
         <>
-          <div className="flex-1 space-y-3 overflow-y-auto p-4">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-y-contain p-4">
             {messages.length === 0 ? (
               <div className="space-y-4">
                 <div className="panel-muted space-y-1.5 p-3.5 text-sm">
@@ -420,18 +473,49 @@ export function ModuleChatbot({ open, onToggleOpen, context }: ModuleChatbotProp
         />
       )}
 
-      {/* Single responsive chatbot panel: docked push-drawer on desktop, floating slide-over card on mobile */}
+      {/* Single responsive chatbot panel: drag-resizable docked push-drawer on desktop, floating card on mobile */}
       <aside
         aria-label="Asisten chatbot modul"
         aria-hidden={!open}
         {...(!open ? { inert: true } : {})}
-        className={`fixed right-3 bottom-3 z-50 overflow-hidden rounded-[10px] border border-[var(--border)] bg-[var(--surface)] shadow-xl transition-all duration-300 ease-in-out lg:sticky lg:top-16 lg:right-auto lg:bottom-auto lg:z-30 lg:h-[calc(100vh-4rem)] lg:shrink-0 lg:rounded-none lg:border-y-0 lg:border-r-0 lg:shadow-none ${
+        style={{ '--chat-w': `${panelWidth}px` } as React.CSSProperties}
+        className={`fixed right-3 bottom-3 z-50 overflow-hidden rounded-[10px] border border-[var(--border)] bg-[var(--surface)] shadow-xl lg:sticky lg:top-[72px] lg:right-auto lg:bottom-auto lg:z-30 lg:h-[calc(100vh-72px)] lg:shrink-0 lg:self-start lg:rounded-none lg:border-y-0 lg:border-r-0 lg:shadow-none ${
+          isResizing ? 'transition-none' : 'transition-[width,opacity,transform] duration-300 ease-in-out'
+        } ${
           open
-            ? 'h-[min(82vh,600px)] w-[min(92vw,400px)] translate-y-0 opacity-100 lg:w-[380px] lg:border-l'
-            : 'pointer-events-none h-0 w-0 translate-y-4 border-0 opacity-0 lg:h-[calc(100vh-4rem)] lg:w-0 lg:translate-y-0 lg:border-l-0'
+            ? 'h-[min(82vh,600px)] w-[min(92vw,400px)] translate-y-0 opacity-100 lg:w-[var(--chat-w)] lg:border-l'
+            : 'pointer-events-none h-0 w-0 translate-y-4 border-0 opacity-0 lg:h-[calc(100vh-72px)] lg:w-0 lg:translate-y-0 lg:border-l-0'
         }`}
       >
-        <div className="h-full w-full lg:w-[380px]">{panelBody}</div>
+        {/* Drag-to-resize handle on left edge (desktop only) */}
+        {open && (
+          <div
+            role="separator"
+            tabIndex={0}
+            aria-orientation="vertical"
+            aria-label="Geser untuk mengubah lebar panel chatbot"
+            aria-valuemin={MIN_PANEL_WIDTH}
+            aria-valuemax={MAX_PANEL_WIDTH}
+            aria-valuenow={panelWidth}
+            title="Geser kiri atau kanan untuk mengubah lebar"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              setIsResizing(true);
+            }}
+            onKeyDown={handleResizeKeyDown}
+            className="group absolute top-0 left-0 z-10 hidden h-full w-2.5 cursor-col-resize items-center justify-center focus-visible:outline-2 focus-visible:outline-[var(--accent)] lg:flex"
+          >
+            <span
+              className={`h-14 w-1 rounded-full transition-colors ${
+                isResizing
+                  ? 'bg-[var(--accent)]'
+                  : 'bg-transparent group-hover:bg-[var(--accent)]/60'
+              }`}
+            />
+          </div>
+        )}
+
+        <div className="h-full w-full min-w-0">{panelBody}</div>
       </aside>
 
       {/* Floating Trigger Button (bottom-right) */}

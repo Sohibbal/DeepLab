@@ -255,8 +255,8 @@ export function BackpropSimulator() {
         />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1.25fr_1fr]">
-        <div className="card-surface p-4 sm:p-5">
+      <div className="space-y-5">
+        <div className="card-surface p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-mono text-[var(--text-muted)]">Epoch #{epochCount}</span>
             <div className="flex flex-wrap gap-3">
@@ -274,7 +274,7 @@ export function BackpropSimulator() {
           <div className="overflow-x-auto">
             <svg
               viewBox="0 0 640 340"
-              className="h-auto w-full min-w-[460px]"
+              className="mx-auto h-auto w-full min-w-[460px] max-w-[760px]"
               role="img"
               aria-label="Diagram jaringan syaraf 2 input, 2 hidden, 1 output"
             >

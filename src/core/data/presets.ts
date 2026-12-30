@@ -83,4 +83,64 @@ export const PRESET_DATASETS: Dataset[] = [
       { suhu_c: 37, kelembaban: 86 },
     ],
   },
+  {
+    id: 'preset_knn_status',
+    name: 'Contoh Lab: Klasifikasi Status Lulus Praktikum (KNN)',
+    source: 'preset',
+    description: 'Data 2D berlabel untuk menguji voting tetangga terdekat KNN.',
+    compatibleSimulators: ['knn'],
+    createdAt: '2026-12-30T00:00:00.000Z',
+    columns: [
+      { key: 'kehadiran', label: 'Kehadiran (skala 1-10)', type: 'number' },
+      { key: 'nilai_tugas', label: 'Tugas (skala 1-10)', type: 'number' },
+      { key: 'status', label: 'Status', type: 'category' },
+    ],
+    rows: [
+      { kehadiran: 2.0, nilai_tugas: 3.1, status: 'Perlu Remedial' },
+      { kehadiran: 2.6, nilai_tugas: 4.0, status: 'Perlu Remedial' },
+      { kehadiran: 3.4, nilai_tugas: 3.0, status: 'Perlu Remedial' },
+      { kehadiran: 4.2, nilai_tugas: 4.6, status: 'Perlu Remedial' },
+      { kehadiran: 5.2, nilai_tugas: 5.5, status: 'Cukup' },
+      { kehadiran: 5.8, nilai_tugas: 6.1, status: 'Cukup' },
+      { kehadiran: 6.4, nilai_tugas: 5.4, status: 'Cukup' },
+      { kehadiran: 7.5, nilai_tugas: 8.2, status: 'Lulus Baik' },
+      { kehadiran: 8.4, nilai_tugas: 8.8, status: 'Lulus Baik' },
+      { kehadiran: 9.1, nilai_tugas: 7.9, status: 'Lulus Baik' },
+      { kehadiran: 8.8, nilai_tugas: 9.4, status: 'Lulus Baik' },
+    ],
+  },
+  {
+    id: 'preset_cluster_blobs_outlier',
+    name: 'Contoh Lab: Cluster Kelompok + Outlier (K-Means & DBSCAN)',
+    source: 'preset',
+    description: 'Dua kelompok padat ditambah dua titik anomali untuk membandingkan K-Means vs DBSCAN.',
+    compatibleSimulators: ['clustering'],
+    createdAt: '2026-12-30T00:00:00.000Z',
+    columns: [
+      { key: 'x', label: 'Fitur X', type: 'number' },
+      { key: 'y', label: 'Fitur Y', type: 'number' },
+    ],
+    rows: [
+      { x: 1.8, y: 2.0 }, { x: 2.1, y: 2.4 }, { x: 2.4, y: 1.9 }, { x: 2.0, y: 2.8 }, { x: 2.7, y: 2.5 },
+      { x: 6.5, y: 6.2 }, { x: 6.9, y: 6.6 }, { x: 7.1, y: 6.0 }, { x: 6.7, y: 7.0 }, { x: 7.4, y: 6.5 },
+      { x: 1.2, y: 8.4 }, // outlier 1
+      { x: 8.8, y: 1.7 }, // outlier 2
+    ],
+  },
+  {
+    id: 'preset_cluster_moons',
+    name: 'Contoh Lab: Pola Dua Lengkungan / Bulan Sabit (DBSCAN)',
+    source: 'preset',
+    description: 'Menunjukkan mengapa K-Means memotong pola melengkung sementara DBSCAN mengikuti kepadatan.',
+    compatibleSimulators: ['clustering'],
+    createdAt: '2026-12-30T00:00:00.000Z',
+    columns: [
+      { key: 'x', label: 'X', type: 'number' },
+      { key: 'y', label: 'Y', type: 'number' },
+    ],
+    rows: [
+      { x: 1.2, y: 3.8 }, { x: 1.8, y: 4.8 }, { x: 2.6, y: 5.5 }, { x: 3.5, y: 5.8 }, { x: 4.4, y: 5.4 }, { x: 5.1, y: 4.6 }, { x: 5.6, y: 3.7 },
+      { x: 3.2, y: 3.5 }, { x: 3.8, y: 2.6 }, { x: 4.6, y: 2.0 }, { x: 5.6, y: 1.8 }, { x: 6.6, y: 2.1 }, { x: 7.4, y: 2.8 }, { x: 7.9, y: 3.8 },
+    ],
+  },
 ];

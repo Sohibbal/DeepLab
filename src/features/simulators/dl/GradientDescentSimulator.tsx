@@ -265,8 +265,8 @@ export function GradientDescentSimulator() {
         />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="card-surface space-y-3 p-4">
+      <div className="space-y-5">
+        <div className="card-surface space-y-3 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-mono text-[var(--text-muted)]">
               Start: ({startX}, {startY})
@@ -279,17 +279,17 @@ export function GradientDescentSimulator() {
           </div>
           <canvas
             ref={canvasRef}
-            width={460}
+            width={640}
             height={340}
             onClick={handleCanvasClick}
-            className="h-auto w-full cursor-crosshair rounded-[6px] border border-[var(--border)]"
+            className="mx-auto block h-auto w-full max-w-[740px] cursor-crosshair rounded-[6px] border border-[var(--border)]"
             aria-label="Peta kontur loss Gradient Descent"
           />
         </div>
 
-        <div className="card-surface flex flex-col gap-3 p-4">
+        <div className="card-surface flex flex-col gap-3 p-5">
           <h3 className="font-semibold text-[var(--text)]">Kurva Loss vs Iterasi</h3>
-          <div className="h-[300px] w-full">
+          <div className="h-[260px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
